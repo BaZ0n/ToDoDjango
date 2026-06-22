@@ -1,21 +1,23 @@
 import { act, use, useEffect, useState } from "react"
+import { useNavigate } from "react-router-dom"
 import api from "../api"
 import TaskElement from "../components/TaskElement"
 import CreateTask from "../components/CreateTask"
 import { AnimatePresence, motion } from "motion/react"
 import TaskInfo from "../components/TaskInfo"
 import ArrowForward from "../assets/arrow_forward.svg"
-import ArrowBack from "../assets/arrow_back.svg" 
 import Subtask from "../components/Subtask"
+import TaskChat from "../components/TaskChat"
 import ArrowDropUp from "../assets/arror_drop_up.svg?react"
 import ArrowDropDown from "../assets/arror_drop_down.svg?react"
 
 function Home() {
+    const navigate = useNavigate()
 
     const [createTaskShow, showCreateForm] = useState(false)
     const [task, selectTask] = useState([])
     const [isTaskColumnVisible, setTaskColumnVisible] = useState(false)
-    const [isSubtaskPage, setSubtaskPage] = useState(false)
+    const [taskViewPage, setTaskViewPage] = useState(0)
     const [reanimate, reanimateAnimation] = useState(false)
     // const [isLoading, setLoading] = useState(false)
     const [waitingTasks, setWaitingTasks] = useState([])
@@ -41,7 +43,7 @@ function Home() {
     }
 
     const getTasks = () => {
-        api 
+        return api 
             .get("/api/content/tasks/")
             .then((result) => result.data)
             .then((data) => {
@@ -49,14 +51,21 @@ function Home() {
                 setActiveTasks(data.filter((d) => d.status == 1))
                 setCompletedTasks(data.filter((d) => d.status == 2))
                 setArchive(data.filter((d) => d.status == 3))
-                // setBurningTasks(data.filter((d) => d.end_at > Date.now))
             })
             .catch((error) => alert(error))
+    }
+
+    const openListForStatus = (status) => {
+        if (status === 0) showWaitingList(true)
+        if (status === 1) showActiveList(true)
+        if (status === 2) showCompletedList(true)
+        if (status === 3) showArchiveList(true)
     }
     
 
     const handleTaskClicked = (task) => {  
         setTaskColumnVisible(false)
+        setTaskViewPage(0)
         selectTask(task)
         setTaskColumnVisible(true)
         reanimateAnimation(!reanimate)
@@ -64,18 +73,49 @@ function Home() {
 
     const changePage = () => {
         reanimateAnimation(!reanimate)
-        setSubtaskPage(!isSubtaskPage)
+        setTaskViewPage((prev) => (prev + 1) % 3)
     }
 
-    const reloadFunc = () => {
-        console.log("зашёл")
+    const handleTaskUpdated = (updatedTask) => {
+        const statusChanged = updatedTask.status !== task.status
+        selectTask(updatedTask)
+        if (statusChanged) {
+            reanimateAnimation((prev) => !prev)
+        }
+        openListForStatus(updatedTask.status)
         getTasks()
     }
+
+    const handleTaskCreated = () => {
+        getTasks()
+        showWaitingList(true)
+    }
+
+    const handleTaskAbandoned = () => {
+        setTaskColumnVisible(false)
+        getTasks()
+    }
+
+    const handleCloseEditor = () => {
+        setTaskColumnVisible(false)
+        setTaskViewPage(0)
+    }
+
+    const taskViewLabels = ["Задача", "Подзадачи", "Чат"]
     
     return (
         <div className="pageCont">
             <div className="tasksColumn">
-                <h1 style={{color: "white"}}>Задачи</h1>
+                <div className="tasksColumn-header">
+                    <h1 style={{color: "white"}}>Задачи</h1>
+                    <button
+                        className="logoutBTN"
+                        type="button"
+                        onClick={() => navigate("/logout")}
+                    >
+                        Выйти
+                    </button>
+                </div>
                 <hr />
                 <button className="createTaskBTN" onClick={handleCreateTask}>
                     Создать новую задачу
@@ -102,6 +142,7 @@ function Home() {
                                 {isWaitingListShowed &&
                                     waitingTasks.map((task) => (
                                     <motion.button
+                                        layout
                                         initial={{x: -200, opacity: 0 }}
                                         animate={{x: 0, opacity: 1}}
                                         exit={{x: -200, opacity: 0}}
@@ -110,7 +151,7 @@ function Home() {
                                         className="task-button" 
                                         onClick={() => handleTaskClicked(task)}>
                                         <TaskElement task={task}/>
-                                    </motion.button>     
+                                    </motion.button>
                                 ))
                                 }
                             </AnimatePresence>
@@ -137,6 +178,7 @@ function Home() {
                                 {isActiveListShowed &&
                                     activeTasks.map((task) => (
                                     <motion.button
+                                        layout
                                         initial={{x: -200, opacity: 0 }}
                                         animate={{x: 0, opacity: 1}}
                                         exit={{x: -200, opacity: 0}}
@@ -145,7 +187,7 @@ function Home() {
                                         className="task-button" 
                                         onClick={() => handleTaskClicked(task)}>
                                         <TaskElement task={task}/>
-                                    </motion.button>     
+                                    </motion.button>
                                 ))
                                 }
                             </AnimatePresence>
@@ -172,6 +214,7 @@ function Home() {
                                 {isCompletedListShowed &&
                                     completedTasks.map((task) => (
                                     <motion.button
+                                        layout
                                         initial={{x: -200, opacity: 0 }}
                                         animate={{x: 0, opacity: 1}}
                                         exit={{x: -200, opacity: 0}}
@@ -180,7 +223,7 @@ function Home() {
                                         className="task-button" 
                                         onClick={() => handleTaskClicked(task)}>
                                         <TaskElement task={task}/>
-                                    </motion.button>     
+                                    </motion.button>
                                 ))
                                 }
                             </AnimatePresence>
@@ -214,7 +257,7 @@ function Home() {
                                         key={task.id} 
                                         className="task-button" 
                                         onClick={() => handleTaskClicked(task)}>
-                                        <TaskElement task={task} toReload={reloadFunc}/>
+                                        <TaskElement task={task}/>
                                     </motion.button>     
                                 ))
                                 }
@@ -224,11 +267,14 @@ function Home() {
                 </div>
             </div>
             <div className="taskColumn">
+                {isTaskColumnVisible && (
+                    <p className="taskViewIndicator">{taskViewLabels[taskViewPage]}</p>
+                )}
                 {(isTaskColumnVisible) && 
                 <AnimatePresence> 
-                    { !isSubtaskPage &&
+                    { taskViewPage === 0 &&
                     <motion.div
-                        key={reanimate}
+                        key={`${task.id}-${task.status}-${reanimate}-info`}
                         className="animatedContainer"
                         initial={{opacity: 0}}
                         animate={{opacity: 1}}
@@ -236,34 +282,49 @@ function Home() {
                         transition={{duration: 0.5}}
                     >
                         
-                        <TaskInfo task={task}/>
+                        <TaskInfo
+                            task={task}
+                            onTaskUpdated={handleTaskUpdated}
+                            onTaskAbandoned={handleTaskAbandoned}
+                            onClose={handleCloseEditor}
+                        />
                     </motion.div>
                     }
                 </AnimatePresence>
                 }
                 {isTaskColumnVisible &&
-                    <div className={isSubtaskPage 
-                        ? "changeComponentBTN back" 
-                        : "changeComponentBTN forward"} 
+                    <div
+                        className="changeComponentBTN forward"
                         onClick={changePage}
+                        title="Следующий раздел"
                     >
-                        {isSubtaskPage 
-                        ? <img src={ArrowBack} /> 
-                        : <img src={ArrowForward} />}
+                        <img src={ArrowForward} />
                     </div>
                 }
                 {(isTaskColumnVisible) && 
                     <AnimatePresence>
-                        {isSubtaskPage &&
+                        {taskViewPage === 1 &&
                             <motion.div
-                                key={reanimate}
+                                key={`${reanimate}-subtasks`}
                                 className="animatedContainer"
                                 initial={{opacity: 0}}
                                 animate={{opacity: 1}}
                                 exit={{opacity: 0.5, x: 1000, y: -100}}
                                 transition={{duration: 0.5}}    
                             >
-                                <Subtask task={task}/>
+                                <Subtask task={task} onClose={handleCloseEditor}/>
+                            </motion.div>
+                        }
+                        {taskViewPage === 2 &&
+                            <motion.div
+                                key={`${task.id}-${reanimate}-chat`}
+                                className="animatedContainer"
+                                initial={{opacity: 0}}
+                                animate={{opacity: 1}}
+                                exit={{opacity: 0.5, x: 1000, y: -100}}
+                                transition={{duration: 0.5}}
+                            >
+                                <TaskChat task={task} onClose={handleCloseEditor} />
                             </motion.div>
                         }
                     </AnimatePresence>
@@ -272,7 +333,10 @@ function Home() {
             </div>
 
             {createTaskShow && 
-                <CreateTask /> 
+                <CreateTask
+                    onClose={() => showCreateForm(false)}
+                    onCreated={handleTaskCreated}
+                />
             }
         </div>
     )

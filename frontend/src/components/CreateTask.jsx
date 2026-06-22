@@ -11,7 +11,7 @@ import { motion } from "motion/react";
 
 registerLocale('ru', ru )
 
-function CreateTask() {
+function CreateTask({ onClose, onCreated }) {
     const [title, setTitle] = useState("");
     const [description, setDescription] = useState("");
     // const [searchQuery, setSearch] = useState("")
@@ -22,7 +22,6 @@ function CreateTask() {
     const [users, setUsers] = useState([])
     const [onLoading, setLoading] = useState(false)
     const animatedComponents = makeAnimated()
-    const [isVisible, setVisible] = useState(true)
 
     const animationVariants = {
         hidden: {
@@ -60,7 +59,8 @@ function CreateTask() {
         try {
             const result = await api.post("/api/content/tasks/", {title, description, priority, workers, end_at: endDate})
             if (result.status === 201) {
-                alert("Task Created!")
+                onCreated?.()
+                onClose?.()
             } 
             else {
                 alert("Error")
@@ -88,10 +88,6 @@ function CreateTask() {
         setEndDate(e)
     }
 
-    const closeWindow = () => {
-        setVisible(false)
-    }
-
     return (
         <div className="createTaskContainer">
             <motion.form className="createTaskForm" onSubmit={handleSubmit}
@@ -99,6 +95,14 @@ function CreateTask() {
             animate="visible"
             variants={animationVariants}
             transition={{duration: 0.5}}>
+                <button
+                    type="button"
+                    className="closeCreateBTN"
+                    onClick={onClose}
+                    aria-label="Закрыть"
+                >
+                    ×
+                </button>
                 <h3 className="createTaskTitle">Создание задачи</h3>
                 <div className="form-el">
                     <input 
@@ -204,7 +208,7 @@ function CreateTask() {
                     Create
                 </button>
             </motion.form>
-            <div className="backgroundContainer" onClick={closeWindow}></div>
+            <div className="backgroundContainer" onClick={onClose}></div>
         </div>
     )
 }

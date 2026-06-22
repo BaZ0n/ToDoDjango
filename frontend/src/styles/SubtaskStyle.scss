@@ -4,6 +4,19 @@
 
     .title {
         color: white;
+    }
+
+    .subtask-header {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+        width: 100%;
+
+        .closeTaskBTN {
+            position: absolute;
+            right: 0;
+        }
     } 
 
     .createSubtask {
@@ -70,34 +83,46 @@
 
             &:hover .subtask-back {
                 display: flex;
-                transform: translateY(-50px);
+                transform: none;
                 opacity: 1;
             }
 
             .subtask-back {
                 display: flex;
                 position: absolute;
-                top: 50px;
+                top: 0;
+                left: 0;
                 opacity: 0;
                 height: 100%;
-                width: 90%;
+                width: 100%;
+                padding: 10px 30px;
                 transition: all .2s linear;
+                flex-direction: column;
                 align-items: center;
-                justify-content: space-between;
+                justify-content: center;
 
-                .subtask-date {
+                .subtask-description {
+                    text-align: center;
+                    font-size: 0.9rem;
+                    line-height: 1.3;
+                    margin: 0 40px 8px;
+                    word-break: break-word;
+                }
+
+                .subtask-meta {
                     display: flex;
-                    align-items: center;
-                    justify-content: center;
-
-                    .subtask-start {
-                        color: gray;
-                        text-align: center;
-                    }
+                    gap: 12px;
+                    font-size: 0.75rem;
+                    color: gray;
+                    margin-bottom: 4px;
                 }
 
                 .subtask-menu {
-                    position: relative;
+                    position: absolute;
+                    right: 20px;
+                    top: 50%;
+                    transform: translateY(-50%);
+
                     .dropdown-btn {
                         background-color: transparent;
                         border: 0;
@@ -132,6 +157,17 @@
 
                             &:hover {
                                 color: var(--primary-color);
+                            }
+
+                            &.transfer-select {
+                                cursor: default;
+                                border-bottom: none;
+                                padding: 0;
+                                min-width: 140px;
+
+                                &:hover {
+                                    color: inherit;
+                                }
                             }
                         }
                     }

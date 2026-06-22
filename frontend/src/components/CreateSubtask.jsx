@@ -1,4 +1,4 @@
-import react, { useEffect, useState } from "react"
+import { useEffect, useState } from "react"
 import Datepicker, { registerLocale } from "react-datepicker"
 import api from "../api";
 import Select from 'react-select'
@@ -9,29 +9,28 @@ import ru from 'date-fns/locale/ru'
 
 registerLocale('ru', ru)
 
-function CreateSubtask ({task}) {
+function CreateSubtask ({task, onClose, onCreated}) {
     
     const animatedComponents = makeAnimated()
 
     const [title, setTitle] = useState("")
+    const [description, setDescription] = useState("")
     const [priority, setPriority] = useState(0)
     const [users, setUsers] = useState([])
-    const [workers, selectWorkers] = useState()
+    const [worker, setWorker] = useState(null)
     const [endDate, setEndDate] = useState(new Date())
     const [isLoading, setLoading] = useState(false)
 
     const handleChangePriority = (e) => {
-        setPriority(e.target.value)
+        setPriority(Number(e.target.value))
     }
 
     const handleDateChanged = (e) => {
         setEndDate(e)
     }
     
-    const handleSelectChange = (selectedUsers) => {
-        console.log(selectedUsers)
-        const selectedIDs = selectedUsers.value
-        selectWorkers(selectedIDs)
+    const handleSelectChange = (selectedUser) => {
+        setWorker(selectedUser?.value ?? null)
     }
 
     useEffect(() => {
@@ -40,7 +39,7 @@ function CreateSubtask ({task}) {
 
     const getUsers = async() => {
         api 
-            .get("/api/users/get")
+            .get("/api/users/")
             .then((result) => result.data)
             .then((data) => {
                 const formattedUsers = data.map(user => ({
@@ -57,16 +56,28 @@ function CreateSubtask ({task}) {
         e.preventDefault()
         setLoading(true)
         try {
-            const result = await api.post("/api/content/subtasks/", {title, priority, worker: workers, end_at: endDate, task: task.id})
+            const payload = {
+                title,
+                description,
+                priority,
+                end_at: endDate,
+                task: task.id,
+            }
+            if (worker) {
+                payload.worker = worker
+            }
+
+            const result = await api.post("/api/content/subtasks/", payload)
             if (result.status === 201) {
-                alert("Subtask Created!")
+                onCreated?.()
+                onClose?.()
             } 
             else {
                 alert("Error")
             }
         }
         catch(error) {
-            alert(error)
+            alert(error.response?.data?.detail ?? "Не удалось создать подзадачу")
         }
         finally {
             setLoading(false)
@@ -76,6 +87,14 @@ function CreateSubtask ({task}) {
     return (
         <div className="createTaskContainer">
             <form className="createTaskForm" onSubmit={handleSubmit}>
+                <button
+                    type="button"
+                    className="closeCreateBTN"
+                    onClick={onClose}
+                    aria-label="Закрыть"
+                >
+                    ×
+                </button>
                 <h3 className="createTaskTitle">Создание подзадачи</h3>
                 <div className="form-el">
                     <input
@@ -83,8 +102,17 @@ function CreateSubtask ({task}) {
                         type="text"
                         value={title}
                         onChange={(e) => setTitle(e.target.value)}
+                        required
                     />
                     <label className={title.length == 0 ? "input-label" : "input-filled"}>Заголовок</label>
+                </div>
+                <div className="form-el">
+                    <textarea
+                        className="form-input"
+                        value={description}
+                        onChange={(e) => setDescription(e.target.value)}
+                    />
+                    <label className={description.length == 0 ? "input-label" : "input-filled"}>Описание</label>
                 </div>
                 <div className="usersContainer form-el">
                     <Select
@@ -93,6 +121,7 @@ function CreateSubtask ({task}) {
                         closeMenuOnSelect={true}
                         components={animatedComponents}
                         options={users}
+                        isClearable
                         placeholder=""
                         onChange={handleSelectChange}
                         styles={{
@@ -109,18 +138,17 @@ function CreateSubtask ({task}) {
                                     color: "gray"
                                 },
                             }),
-                            options: (baseStyles, state) => ({
+                            options: (baseStyles) => ({
                                 ...baseStyles,
                                 borderRadius: "10px",
                             }),
                         }}
                     />
-                    <label className={workers == 0 ? "input-label" : "input-filled"}>Выберите пользователей</label>
+                    <label className={worker ? "input-filled" : "input-label"}>Исполнитель (необязательно)</label>
                 </div>
                 <div className="deadLineContainer form-el">
                     <Datepicker
                         selected={endDate}
-                        // onChange={(date) => setEndDate(date)}
                         onSelect={(date) => setEndDate(date)}
                         onChange={handleDateChanged}
                         dateFormat={"dd.MM.yyyy HH:mm"}
@@ -140,6 +168,7 @@ function CreateSubtask ({task}) {
                             name="group-priority"
                             style={{accentColor: "var(--low_priority-color)"}}  
                             value={0}
+                            checked={priority === 0}
                             onChange={handleChangePriority}
                         />
                     </div>
@@ -149,9 +178,9 @@ function CreateSubtask ({task}) {
                             className="input-radio" 
                             type="radio"
                             name="group-priority"
-                            defaultChecked
                             style={{accentColor: "var(--normal_priority-color)"}}
                             value={1}
+                            checked={priority === 1}
                             onChange={handleChangePriority}
                         />
                     </div>
@@ -163,14 +192,17 @@ function CreateSubtask ({task}) {
                             name="group-priority"
                             style={{accentColor: "var(--high_priority-color)"}}
                             value={2}
+                            checked={priority === 2}
                             onChange={handleChangePriority}
                         />
                     </div>
                 </div>
+                {isLoading && <LoadingIndicator />}
                 <button className="form-button" type="submit">
-                    Create
+                    Создать
                 </button>
             </form>
+            <div className="backgroundContainer" onClick={onClose}></div>
         </div>
     )
     
